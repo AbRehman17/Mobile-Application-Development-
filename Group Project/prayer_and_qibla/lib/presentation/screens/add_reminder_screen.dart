@@ -46,57 +46,67 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFFDF9F1),
-    appBar: appTopBar(context, 'Add reminder'),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(Gap.m),
-            children: [
-              TextFormField(
-                controller: _name,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  labelText: 'Reminder name',
-                  hintText: 'e.g. Tahajjud',
-                  filled: true,
-                  fillColor: const Color(0xFFE9E1C9),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                validator: _validateName,
-              ),
-              const SizedBox(height: Gap.l),
-              Text('Remind me', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: Gap.s),
-              Wrap(
-                spacing: Gap.s,
-                runSpacing: Gap.s,
-                children: [
-                  for (final o in _options)
-                    ChoiceChip(
-                      label: Text(o == 0 ? 'At prayer time' : '$o min before'),
-                      selected: _minutes == o,
-                      showCheckmark: false,
-                      selectedColor: const Color(0xFFF1E4B0),
-                      side: BorderSide(
-                        color: _minutes == o ? gold : Colors.black26,
-                      ),
-                      onSelected: (_) => setState(() => _minutes = o),
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Scaffold(
+      backgroundColor: p.bg,
+      appBar: appTopBar(context, 'Add reminder'),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(Gap.m),
+              children: [
+                TextFormField(
+                  controller: _name,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: 'Reminder name',
+                    hintText: 'e.g. Tahajjud',
+                    filled: true,
+                    fillColor: p.card,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                ],
-              ),
-              const SizedBox(height: Gap.l),
-              PrimaryButton(label: 'Save', onPressed: _save),
-            ],
+                  ),
+                  validator: _validateName,
+                ),
+                const SizedBox(height: Gap.l),
+                Text(
+                  'Remind me',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: Gap.s),
+                Wrap(
+                  spacing: Gap.s,
+                  runSpacing: Gap.s,
+                  children: [
+                    for (final o in _options)
+                      ChoiceChip(
+                        label: Text(
+                          o == 0 ? 'At prayer time' : '$o min before',
+                          style: TextStyle(color: p.text),
+                        ),
+                        selected: _minutes == o,
+                        showCheckmark: false,
+                        backgroundColor: p.card,
+                        selectedColor: p.selected,
+                        side: BorderSide(
+                          color: _minutes == o ? gold : Colors.black26,
+                        ),
+                        onSelected: (_) => setState(() => _minutes = o),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Gap.l),
+                PrimaryButton(label: 'Save', onPressed: _save),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -67,6 +67,7 @@ class _EditReminderScreenState extends ConsumerState<EditReminderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = Pal.of(context);
     final r = ref
         .watch(remindersProvider)
         .where((x) => x.id == widget.id)
@@ -74,7 +75,7 @@ class _EditReminderScreenState extends ConsumerState<EditReminderScreen> {
 
     if (r == null) {
       return Scaffold(
-        backgroundColor: const Color(0xFFFDF9F1),
+        backgroundColor: p.bg,
         appBar: appTopBar(context, 'Reminder'),
         body: const Center(child: Text('Reminder not found')),
       );
@@ -86,12 +87,12 @@ class _EditReminderScreenState extends ConsumerState<EditReminderScreen> {
     _sound ??= r.sound;
 
     final tile = BoxDecoration(
-      color: const Color(0xFFE9E1C9),
+      color: p.card,
       borderRadius: BorderRadius.circular(12),
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF9F1),
+      backgroundColor: p.bg,
       appBar: appTopBar(
         context,
         '${r.name} reminder',
@@ -118,10 +119,14 @@ class _EditReminderScreenState extends ConsumerState<EditReminderScreen> {
                 children: [
                   for (final o in _options)
                     ChoiceChip(
-                      label: Text(o == 0 ? 'At prayer time' : '$o min before'),
+                      label: Text(
+                        o == 0 ? 'At prayer time' : '$o min before',
+                        style: TextStyle(color: p.text),
+                      ),
                       selected: _minutes == o,
                       showCheckmark: false,
-                      selectedColor: const Color(0xFFF1E4B0),
+                      backgroundColor: p.card,
+                      selectedColor: p.selected,
                       side: BorderSide(
                         color: _minutes == o ? gold : Colors.black26,
                       ),

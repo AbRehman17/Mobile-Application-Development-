@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../data/settings_provider.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool use12h = true;
   bool notifications = true;
   String location = 'Auto (GPS)';
-
-  static const _pale = Color(0xFFCBDDD2);
 
   Future<void> _chooseLocation() async {
     final choice = await showDialog<String>(
@@ -33,9 +33,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (choice != null && mounted) setState(() => location = choice);
   }
 
-  // Generic settings row. s = scale factor.
+  // Generic settings row. s = scale factor, p = palette.
   Widget _row({
     required double s,
+    required Pal p,
     required String title,
     String? subtitle,
     String? value,
@@ -51,9 +52,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         margin: EdgeInsets.only(bottom: 9 * s),
         padding: EdgeInsets.symmetric(horizontal: 11 * s),
         decoration: BoxDecoration(
-          color: const Color(0xFFE9E1C9),
+          color: p.card,
           borderRadius: BorderRadius.circular(12 * s),
-          border: Border.all(color: _pale, width: 1.5 * s),
+          border: Border.all(color: p.pale, width: 1.5 * s),
         ),
         child: Row(
           children: [
@@ -62,9 +63,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               height: 11 * s,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: gold_ ? gold : _pale,
+                color: gold_ ? gold : p.pale,
                 border: Border.all(
-                  color: gold_ ? const Color(0xFF8A7420) : deepGreen,
+                  color: gold_ ? p.goldDark : p.text,
                   width: 1.2 * s,
                 ),
               ),
@@ -78,7 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Text(
                     title,
                     style: TextStyle(
-                      color: deepGreen,
+                      color: p.text,
                       fontWeight: FontWeight.bold,
                       fontSize: 8.5 * s,
                     ),
@@ -86,7 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (subtitle != null)
                     Text(
                       subtitle,
-                      style: TextStyle(color: deepGreen, fontSize: 6 * s),
+                      style: TextStyle(color: p.text, fontSize: 6 * s),
                     ),
                 ],
               ),
@@ -94,14 +95,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (value != null)
               Text(
                 value,
-                style: TextStyle(color: deepGreen, fontSize: 6.8 * s),
+                style: TextStyle(color: p.text, fontSize: 6.8 * s),
               ),
             if (trailing != null) trailing,
             if (chevron)
               Icon(
                 Icons.chevron_right,
                 size: 13 * s,
-                color: deepGreen,
+                color: p.text,
                 weight: 700,
               ),
           ],
@@ -110,8 +111,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // 12h / 24h toggle: green pill for the selected side
-  Widget _timeToggle(double s) {
+  // 12h / 24h toggle
+  Widget _timeToggle(double s, Pal p) {
     Widget side(String label, bool selected, VoidCallback onTap) =>
         GestureDetector(
           onTap: onTap,
@@ -120,13 +121,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             height: 15 * s,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? deepGreen : Colors.white,
+              color: selected ? p.accent : p.surface,
               borderRadius: BorderRadius.circular(5 * s),
             ),
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : deepGreen,
+                color: selected ? Colors.white : p.text,
                 fontWeight: FontWeight.bold,
                 fontSize: 6.5 * s,
               ),
@@ -137,9 +138,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: EdgeInsets.all(1.5 * s),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: p.surface,
         borderRadius: BorderRadius.circular(6.5 * s),
-        border: Border.all(color: deepGreen, width: 1.2 * s),
+        border: Border.all(color: p.text, width: 1.2 * s),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -151,13 +152,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _switch(double s, Pal p, bool value, ValueChanged<bool> onChanged) =>
+      Transform.scale(
+        scale: s * 0.7,
+        child: Switch(
+          value: value,
+          activeThumbColor: Colors.white,
+          activeTrackColor: p.accent,
+          inactiveThumbColor: Colors.white,
+          inactiveTrackColor: p.pale,
+          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+          onChanged: onChanged,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
+    final p = Pal.of(context);
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF9F1),
+      backgroundColor: p.bg,
       appBar: AppBar(
         toolbarHeight: 44 * s,
         titleSpacing: 15 * s,
@@ -174,6 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               _row(
                 s: s,
+                p: p,
                 title: 'Language',
                 value: 'English',
                 chevron: true,
@@ -181,6 +199,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _row(
                 s: s,
+                p: p,
                 title: 'Calculation method',
                 value: 'Karachi',
                 gold_: true,
@@ -189,32 +208,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _row(
                 s: s,
+                p: p,
                 title: 'Location',
                 value: location,
                 chevron: true,
                 onTap: _chooseLocation,
               ),
-              _row(s: s, title: 'Time format', trailing: _timeToggle(s)),
               _row(
                 s: s,
+                p: p,
+                title: 'Time format',
+                trailing: _timeToggle(s, p),
+              ),
+              _row(
+                s: s,
+                p: p,
                 title: 'Notifications',
-                trailing: Transform.scale(
-                  scale: s * 0.7,
-                  child: Switch(
-                    value: notifications,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: deepGreen,
-                    inactiveThumbColor: Colors.white,
-                    inactiveTrackColor: _pale,
-                    trackOutlineColor: const WidgetStatePropertyAll(
-                      Colors.transparent,
-                    ),
-                    onChanged: (v) => setState(() => notifications = v),
-                  ),
+                trailing: _switch(
+                  s,
+                  p,
+                  notifications,
+                  (v) => setState(() => notifications = v),
+                ),
+              ),
+              // GOLD: this switch changes the look of the whole app
+              _row(
+                s: s,
+                p: p,
+                title: 'Dark mode',
+                trailing: _switch(
+                  s,
+                  p,
+                  isDark,
+                  (v) => ref.read(themeModeProvider.notifier).setDark(v),
                 ),
               ),
               _row(
                 s: s,
+                p: p,
                 title: 'About and data source',
                 subtitle: 'Aladhan API',
                 chevron: true,

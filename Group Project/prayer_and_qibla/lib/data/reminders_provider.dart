@@ -44,6 +44,13 @@ class RemindersNotifier extends Notifier<List<Reminder>> {
   void remove(int id) {
     state = state.where((r) => r.id != id).toList();
   }
+
+  // UNDO: put a deleted reminder back at its old position.
+  void insertAt(int index, Reminder r) {
+    final list = [...state];
+    list.insert(index.clamp(0, list.length), r);
+    state = list;
+  }
 }
 
 final remindersProvider = NotifierProvider<RemindersNotifier, List<Reminder>>(
