@@ -1,87 +1,146 @@
+// import 'dart:async';
+
+// import 'package:flutter/material.dart';
+
+// void main() => runApp(
+//   const MaterialApp(
+//     home: Scaffold(body: Center(child: Clock())),
+//   ),
+// );
+
+// class Clock extends StatefulWidget {
+//   const Clock({super.key});
+
+//   @override
+//   State<Clock> createState() => _ClockState();
+// }
+
+// class _ClockState extends State<Clock> {
+//   late Timer _timer;
+
+//   @override
+//   void initState() {
+//     super.initState();
+//     _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+//   }
+
+//   @override
+//   void dispose() {
+//     _timer.cancel();
+//     super.dispose();
+//   }
+
+//   @override
+//   Widget build(BuildContext context) {
+//     final t = DateTime.now().toString();
+//     return Text(t.substring(11, 19), style: const TextStyle(fontSize: 48));
+//     // return Center(
+//     //   child: Container(
+//     //     padding: const EdgeInsets.all(16),
+//     //     color: Colors.amber,
+//     //     child: const Text('Hello', style: TextStyle(fontSize: 32)),
+//     //   ),
+//     // );
+//   }
+// }
+
+// import 'package:flutter/material.dart';
+
+// void main() => runApp(
+//   const MaterialApp(
+//     home: Scaffold(body: Center(child: Swap())),
+//   ),
+// );
+
+// class Tile extends StatefulWidget {
+//   const Tile(this.label, {super.key});
+//   final String label;
+
+//   @override
+//   State<Tile> createState() => _TileState();
+// }
+
+// class _TileState extends State<Tile> {
+//   int taps = 0; // yaaddasht State mein
+
+//   @override
+//   Widget build(BuildContext context) => ElevatedButton(
+//     onPressed: () => setState(() => taps++),
+//     child: Text('${widget.label}: $taps'),
+//   );
+// }
+
+// class Swap extends StatefulWidget {
+//   const Swap({super.key});
+
+//   @override
+//   State<Swap> createState() => _SwapState();
+// }
+
+// class _SwapState extends State<Swap> {
+//   var tiles = [Tile('A', key: ValueKey('A')), Tile('B', key: ValueKey('B'))];
+//   // var tiles = [Tile('A'), Tile('B', key: ValueKey('B'))];
+//   void swap() => setState(() => tiles = tiles.reversed.toList());
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Column(
+//       mainAxisAlignment: MainAxisAlignment.center,
+//       children: [
+//         Row(mainAxisAlignment: MainAxisAlignment.center, children: tiles),
+//         ElevatedButton(onPressed: swap, child: const Text('Go')),
+//       ],
+//     );
+//   }
+// }
 import 'package:flutter/material.dart';
 
-import 'dart:async';
+void main() => runApp(
+  const MaterialApp(
+    home: Scaffold(body: SafeArea(child: Demo())),
+  ),
+);
 
-void main() {
-  runApp(const MyApp());
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(home: MyHomePage());
-  }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key});
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-  Timer? _timer;
-  void _increment() {
-    setState(() {
-      _counter++;
-    });
-  }
-
-  void _reset() {
-    setState(() {
-      _counter = 0;
-    });
-  }
-
-  void _decrement() {
-    if (_counter > 0) {
-      setState(() {
-        _counter--;
-      });
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState(); // pehle
-    _timer = Timer.periodic(const Duration(seconds: 5), (timer) {
-      setState(() {
-        _counter++;
-      });
-      debugPrint('tick ${timer.tick}');
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel(); // timer roko
-    super.dispose(); // aakhir mein
-  }
+class Demo extends StatelessWidget {
+  const Demo({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+    return Center(
+      child: Container(
+        width: 250,
+        height: 350,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.black, width: 2),
+        ),
+        child: Stack(
           children: [
-            Text(
-              '$_counter',
-              style: const TextStyle(fontSize: 40, color: Colors.blue),
+            Positioned(
+              top: 10,
+              left: 12,
+              child: Column(
+                children: const [
+                  Text(
+                    'A',
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Icon(Icons.star, size: 28, color: Colors.black),
+                ],
+              ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ElevatedButton(onPressed: _increment, child: Text("+")),
-                const SizedBox(width: 12),
-                ElevatedButton(onPressed: _reset, child: Text("Reset")),
-                const SizedBox(width: 12),
-                if (_counter > 0)
-                  ElevatedButton(onPressed: _decrement, child: Text('-')),
-                const SizedBox(width: 12),
-              ],
+            const Center(
+              child: Icon(Icons.star, size: 120, color: Colors.black),
+            ),
+            Positioned(
+              bottom: 10,
+              right: 12,
+              child: Row(children: [Text('data')]),
             ),
           ],
         ),

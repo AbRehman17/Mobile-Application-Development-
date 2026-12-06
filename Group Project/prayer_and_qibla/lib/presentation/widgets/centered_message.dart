@@ -1,0 +1,42 @@
+// presentation/widgets/centered_message.dart
+import 'package:flutter/material.dart';
+
+class CenteredMessage extends StatelessWidget {
+  const CenteredMessage({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.message,
+    this.buttons = const [],
+  });
+  final IconData icon;
+  final String title;
+  final String? message;
+  final List<Widget> buttons;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(icon, size: 72, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 8),
+            Text(message!, textAlign: TextAlign.center),
+          ],
+          const SizedBox(height: 24),
+          for (final b in buttons) ...[b, const SizedBox(height: 12)],
+        ],
+      ),
+    ),
+  );
+}
