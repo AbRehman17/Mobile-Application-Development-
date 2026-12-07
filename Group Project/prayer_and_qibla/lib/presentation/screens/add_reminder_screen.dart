@@ -30,16 +30,30 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
     final name = (v ?? '').trim();
     if (name.isEmpty) return 'Please enter a name';
     if (name.length > 20) return 'Use 20 characters or fewer';
-    final exists = ref
-        .read(remindersProvider)
-        .any((r) => r.name.toLowerCase() == name.toLowerCase());
+    // the current list comes from the database via the provider
+    final current = ref.read(remindersProvider).value ?? [];
+    final exists = current.any(
+      (r) => r.name.toLowerCase() == name.toLowerCase(),
+    );
     if (exists) return 'You already have this reminder';
     return null;
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    ref.read(remindersProvider.notifier).add(_name.text.trim(), _minutes);
+    try {
+      // ADD: saved to the real database through the repository
+      await ref
+          .read(remindersRepositoryProvider)
+          .add(_name.text.trim(), _minutes);
+    } catch (e) {
+      // Write failed: say so, and keep the form open
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save: $e')));
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Saved')));
     context.pop();

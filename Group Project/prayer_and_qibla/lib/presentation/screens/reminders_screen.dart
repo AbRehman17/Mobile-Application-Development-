@@ -17,20 +17,24 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   final _search = TextEditingController();
   String _query = '';
 
+  // Ids swiped away but not yet gone from the database. Hiding them at once
+  // keeps Dismissible happy (a dismissed row must leave the tree immediately).
+  final Set<int> _pendingDelete = {};
+
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
-  // SWIPE DELETE + UNDO
+  // SWIPE DELETE + UNDO (now on the real database)
   void _delete(Reminder r) {
-    // Take these BEFORE removing, so Undo still works if the screen closes.
-    final notifier = ref.read(remindersProvider.notifier);
-    final index = ref.read(remindersProvider).indexWhere((x) => x.id == r.id);
+    final repo = ref.read(remindersRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
 
-    notifier.remove(r.id);
+    setState(() => _pendingDelete.add(r.id));
+    repo.remove(r.id);
+
     messenger
       ..clearSnackBars()
       ..showSnackBar(
@@ -38,7 +42,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           content: Text('${r.name} deleted'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => notifier.insertAt(index, r),
+            onPressed: () async {
+              await repo.restore(r);
+              if (mounted) setState(() => _pendingDelete.remove(r.id));
+            },
           ),
         ),
       );
@@ -103,8 +110,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 trackOutlineColor: const WidgetStatePropertyAll(
                   Colors.transparent,
                 ),
+                // TOGGLE: written to the database
                 onChanged: (_) =>
-                    ref.read(remindersProvider.notifier).toggle(r.id),
+                    ref.read(remindersRepositoryProvider).toggle(r),
               ),
             ),
           ],
@@ -134,15 +142,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(remindersProvider); // redraws on change
+    // AsyncValue: loading, error or data. Redraws when the database changes.
+    final async = ref.watch(remindersProvider);
     final p = Pal.of(context);
     final barScale = MediaQuery.of(context).size.width.clamp(0.0, 430.0) / 215;
-
-    // SEARCH: keep only reminders whose name contains the typed text
-    final q = _query.trim().toLowerCase();
-    final shown = q.isEmpty
-        ? all
-        : all.where((r) => r.name.toLowerCase().contains(q)).toList();
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -164,8 +167,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           ),
         ],
       ),
-      // LayoutBuilder tells us how wide the screen is, so we can choose
-      // 1, 2 or 3 columns (responsive grid).
       body: LayoutBuilder(
         builder: (context, c) {
           final w = c.maxWidth;
@@ -214,24 +215,66 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 ),
               ),
               Expanded(
-                child: shown.isEmpty
-                    ? Center(
+                // The three states of real data: loading, error, data
+                child: async.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Could not load: $e',
+                          style: TextStyle(color: p.text),
+                        ),
+                        const SizedBox(height: Gap.s),
+                        FilledButton(
+                          onPressed: () => ref.invalidate(remindersProvider),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  data: (all) {
+                    final visible = all
+                        .where((r) => !_pendingDelete.contains(r.id))
+                        .toList();
+                    final q = _query.trim().toLowerCase();
+                    final shown = q.isEmpty
+                        ? visible
+                        : visible
+                              .where((r) => r.name.toLowerCase().contains(q))
+                              .toList();
+
+                    if (visible.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'Nothing here yet. Tap + to add one.',
+                          style: TextStyle(color: p.text),
+                        ),
+                      );
+                    }
+                    if (shown.isEmpty) {
+                      return Center(
                         child: Text(
                           'No reminders match "$_query"',
                           style: TextStyle(color: p.text),
                         ),
-                      )
-                    : GridView.builder(
-                        padding: const EdgeInsets.all(Gap.m),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: cols,
-                          mainAxisSpacing: Gap.s,
-                          crossAxisSpacing: Gap.s,
-                          mainAxisExtent: 40 * s, // every card has this height
-                        ),
-                        itemCount: shown.length,
-                        itemBuilder: (context, i) => _row(shown[i], s, p),
+                      );
+                    }
+                    return GridView.builder(
+                      padding: const EdgeInsets.all(Gap.m),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        mainAxisSpacing: Gap.s,
+                        crossAxisSpacing: Gap.s,
+                        mainAxisExtent: 40 * s,
                       ),
+                      itemCount: shown.length,
+                      itemBuilder: (context, i) => _row(shown[i], s, p),
+                    );
+                  },
+                ),
               ),
             ],
           );

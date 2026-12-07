@@ -59,25 +59,42 @@ class _EditReminderScreenState extends ConsumerState<EditReminderScreen> {
       ),
     );
     if (ok == true && mounted) {
-      final notifier = ref.read(remindersProvider.notifier);
+      final repo = ref.read(remindersRepositoryProvider);
       context.pop(); // leave FIRST
-      notifier.remove(id); // remove SECOND
+      repo.remove(id); // remove SECOND
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final r = ref
-        .watch(remindersProvider)
-        .where((x) => x.id == widget.id)
-        .firstOrNull;
+    final async = ref.watch(remindersProvider);
+
+    // Still loading (or failed): show that, not "not found"
+    if (!async.hasValue) {
+      return Scaffold(
+        backgroundColor: p.bg,
+        appBar: appTopBar(context, 'Reminder'),
+        body: Center(
+          child: async.hasError
+              ? Text(
+                  'Could not load: ${async.error}',
+                  style: TextStyle(color: p.text),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    final r = async.value!.where((x) => x.id == widget.id).firstOrNull;
 
     if (r == null) {
       return Scaffold(
         backgroundColor: p.bg,
         appBar: appTopBar(context, 'Reminder'),
-        body: const Center(child: Text('Reminder not found')),
+        body: Center(
+          child: Text('Reminder not found', style: TextStyle(color: p.text)),
+        ),
       );
     }
 
@@ -166,17 +183,26 @@ class _EditReminderScreenState extends ConsumerState<EditReminderScreen> {
               const SizedBox(height: Gap.l),
               PrimaryButton(
                 label: 'Save',
-                onPressed: () {
-                  ref
-                      .read(remindersProvider.notifier)
-                      .update(
-                        r.copyWith(
-                          minutesBefore: _minutes,
-                          vibrate: _vibrate,
-                          repeatDaily: _repeat,
-                          sound: _sound,
-                        ),
-                      );
+                onPressed: () async {
+                  try {
+                    await ref
+                        .read(remindersRepositoryProvider)
+                        .update(
+                          r.copyWith(
+                            minutesBefore: _minutes,
+                            vibrate: _vibrate,
+                            repeatDaily: _repeat,
+                            sound: _sound,
+                          ),
+                        );
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Could not save: $e')),
+                    );
+                    return;
+                  }
+                  if (!mounted) return;
                   ScaffoldMessenger.of(context)
                       .showSnackBar(const SnackBar(content: Text('Saved')));
                   context.pop();
