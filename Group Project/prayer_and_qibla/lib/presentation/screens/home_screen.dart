@@ -1,33 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../data/sample_data.dart';
+import '../../data/prayer_provider.dart';
+import '../../data/prayer_times.dart';
 import '../widgets/centered_message.dart';
 import '../widgets/primary_button.dart';
 
-enum HomeState { loading, empty, error, data }
-
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  HomeState state = HomeState.data;
-  String city = 'Lahore, Pakistan';
-  static const _cities = [
-    'Lahore, Pakistan',
-    'Karachi, Pakistan',
-    'Islamabad, Pakistan',
-  ];
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  static const _cities = ['Lahore', 'Karachi', 'Islamabad'];
 
-  // Pretend to fetch: show "loading" for 1 second, then show the data.
-  Future<void> _load() async {
-    setState(() => state = HomeState.loading);
-    await Future.delayed(const Duration(seconds: 1));
-    if (mounted) setState(() => state = HomeState.data);
+  Timer? _ticker;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    // Redraw every second so the countdown moves.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel(); // always stop timers when the screen closes
+    super.dispose();
   }
 
   Future<void> _chooseCity() async {
@@ -39,30 +46,92 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final o in _cities)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, o),
-              child: Text(o),
+              child: Text('$o, Pakistan'),
             ),
         ],
       ),
     );
-    if (choice != null && mounted) {
-      setState(() => city = choice);
-      await _load();
-    }
+    if (choice != null) ref.read(cityProvider.notifier).set(choice);
   }
 
+  // Real GPS comes in the hardware lab. For now it picks Lahore.
+  void _turnOnLocation() => ref.read(cityProvider.notifier).set('Lahore');
+
   void _showSaved() {
-    setState(() => state = HomeState.data);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Showing saved times')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('No saved times yet. Offline saving comes later.'),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
+    final p = Pal.of(context);
+    final city = ref.watch(cityProvider);
+
+    Widget body;
+    if (city == null) {
+      // EMPTY: no location chosen
+      body = CenteredMessage(
+        icon: Icons.location_off,
+        title: 'No location yet',
+        message:
+            'Turn on location or pick your city to see today\'s prayer times.',
+        buttons: [
+          PrimaryButton(label: 'Turn on location', onPressed: _turnOnLocation),
+          OutlinedButton(
+            onPressed: _chooseCity,
+            child: const Text('Choose city'),
+          ),
+        ],
+      );
+    } else {
+      // The three states of real data: loading, error, data
+      body = ref
+          .watch(todayTimesProvider)
+          .when(
+            loading: () => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Getting prayer times...',
+                    style: TextStyle(color: p.text),
+                  ),
+                  Text(
+                    'Finding your location...',
+                    style: TextStyle(color: p.text),
+                  ),
+                ],
+              ),
+            ),
+            error: (e, _) => CenteredMessage(
+              icon: Icons.error_outline,
+              title: 'Could not load times',
+              message: '$e. Check your internet and try again.',
+              buttons: [
+                PrimaryButton(
+                  label: 'Retry',
+                  onPressed: () => ref.invalidate(todayTimesProvider),
+                ),
+                OutlinedButton(
+                  onPressed: _showSaved,
+                  child: const Text('Show saved times'),
+                ),
+              ],
+            ),
+            data: (times) =>
+                _HomeData(s: s, p: p, city: city, times: times, now: _now),
+          );
+    }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF9F1),
+      backgroundColor: p.bg,
       appBar: AppBar(
         toolbarHeight: 44 * s,
         titleSpacing: 15 * s,
@@ -71,75 +140,70 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextStyle(fontSize: 14 * s, fontWeight: FontWeight.bold),
         ),
         actions: [
-          // Temporary: jump to each state for screenshots.
-          // Delete this before the final release.
-          PopupMenuButton<HomeState>(
+          // Temporary, for screenshots. Delete before the final release.
+          PopupMenuButton<String>(
             icon: const Icon(Icons.bug_report),
-            onSelected: (v) => setState(() => state = v),
-            itemBuilder: (_) => [
-              for (final v in HomeState.values)
-                PopupMenuItem(value: v, child: Text(v.name)),
+            onSelected: (v) {
+              if (v == 'empty') ref.read(cityProvider.notifier).set(null);
+              if (v == 'reload') ref.invalidate(todayTimesProvider);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'empty', child: Text('Show empty state')),
+              PopupMenuItem(value: 'reload', child: Text('Reload times')),
             ],
           ),
         ],
       ),
-      body: switch (state) {
-        HomeState.loading => const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(color: deepGreen),
-              SizedBox(height: 16),
-              Text('Getting prayer times...'),
-              Text('Finding your location...'),
-            ],
-          ),
-        ),
-        HomeState.empty => CenteredMessage(
-          icon: Icons.location_off,
-          title: 'No location yet',
-          message: 'Turn on location or pick your city to see today\'s prayer times.',
-          buttons: [
-            PrimaryButton(label: 'Turn on location', onPressed: _load),
-            OutlinedButton(
-              onPressed: _chooseCity,
-              child: const Text('Choose city'),
-            ),
-          ],
-        ),
-        HomeState.error => CenteredMessage(
-          icon: Icons.error_outline,
-          title: 'Could not load times',
-          message: 'Check your internet and try again.',
-          buttons: [
-            PrimaryButton(label: 'Retry', onPressed: _load),
-            OutlinedButton(
-              onPressed: _showSaved,
-              child: const Text('Show saved times'),
-            ),
-          ],
-        ),
-        HomeState.data => _HomeData(s: s, city: city),
-      },
+      body: body,
     );
   }
 }
 
 class _HomeData extends StatelessWidget {
-  const _HomeData({required this.s, required this.city});
+  const _HomeData({
+    required this.s,
+    required this.p,
+    required this.city,
+    required this.times,
+    required this.now,
+  });
   final double s; // scale factor (screen width / 215)
+  final Pal p;
   final String city;
+  final PrayerTimes times;
+  final DateTime now;
 
-  static const _nextPrayer = 'Asr'; // fake data for now
+  static String _dateText(DateTime d) {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
+  }
 
-  Widget _prayerRow(String name, String time) {
-    final next = name == _nextPrayer;
+  static String _countdown(Duration d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+  }
+
+  Widget _prayerRow(String name, String time, bool next) {
     return Container(
       height: 28 * s,
       margin: EdgeInsets.only(bottom: 7 * s),
       padding: EdgeInsets.symmetric(horizontal: 11 * s),
       decoration: BoxDecoration(
-        color: next ? const Color(0xFFF1E4B0) : const Color(0xFFE9E1C9),
+        color: next ? p.selected : p.card,
         borderRadius: BorderRadius.circular(10 * s),
         border: Border.all(
           color: next ? gold : Colors.transparent,
@@ -153,9 +217,9 @@ class _HomeData extends StatelessWidget {
             height: 9 * s,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: next ? gold : const Color(0xFFCBDDD2),
+              color: next ? gold : p.pale,
               border: Border.all(
-                color: next ? const Color(0xFF8A7420) : deepGreen,
+                color: next ? p.goldDark : p.text,
                 width: 1.1 * s,
               ),
             ),
@@ -165,7 +229,7 @@ class _HomeData extends StatelessWidget {
             child: Text(
               name,
               style: TextStyle(
-                color: deepGreen,
+                color: p.text,
                 fontWeight: FontWeight.bold,
                 fontSize: 8.5 * s,
               ),
@@ -174,7 +238,7 @@ class _HomeData extends StatelessWidget {
           Text(
             time,
             style: TextStyle(
-              color: deepGreen,
+              color: p.text,
               fontWeight: FontWeight.bold,
               fontSize: 8.5 * s,
             ),
@@ -185,150 +249,158 @@ class _HomeData extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 430),
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(13 * s, 12 * s, 13 * s, 12 * s),
-        children: [
-          // Location + date row
-          Row(
-            children: [
-              Icon(Icons.location_on, size: 11 * s, color: deepGreen),
-              SizedBox(width: 3 * s),
-              Text(
-                city,
-                style: TextStyle(
-                  color: deepGreen,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 7.5 * s,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'Sun 15 Nov',
-                style: TextStyle(color: deepGreen, fontSize: 7 * s),
-              ),
-            ],
-          ),
-          SizedBox(height: 8 * s),
+  Widget build(BuildContext context) {
+    final next = times.next(now);
+    final remaining = next.at.difference(now);
 
-          // Next prayer card
-          Container(
-            padding: EdgeInsets.all(12 * s),
-            decoration: BoxDecoration(
-              color: deepGreen,
-              borderRadius: BorderRadius.circular(14 * s),
-              border: Border.all(color: gold, width: 1.2 * s),
-            ),
-            child: Row(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(13 * s, 12 * s, 13 * s, 12 * s),
+          children: [
+            // Location + date row
+            Row(
               children: [
-                Expanded(
-                  child: Column(
+                Icon(Icons.location_on, size: 11 * s, color: p.text),
+                SizedBox(width: 3 * s),
+                Text(
+                  '$city, Pakistan',
+                  style: TextStyle(
+                    color: p.text,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 7.5 * s,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  _dateText(now),
+                  style: TextStyle(color: p.text, fontSize: 7 * s),
+                ),
+              ],
+            ),
+            SizedBox(height: 8 * s),
+
+            // Next prayer card
+            Container(
+              padding: EdgeInsets.all(12 * s),
+              decoration: BoxDecoration(
+                color: deepGreen,
+                borderRadius: BorderRadius.circular(14 * s),
+                border: Border.all(color: gold, width: 1.2 * s),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'NEXT PRAYER',
+                          style: TextStyle(
+                            color: gold,
+                            fontSize: 6 * s,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1 * s,
+                          ),
+                        ),
+                        SizedBox(height: 4 * s),
+                        Text(
+                          '${next.name}  ${times.times[next.name]}',
+                          style: TextStyle(
+                            color: cream,
+                            fontSize: 16 * s,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 2 * s),
+                        Text(
+                          'in ${_countdown(remaining)}',
+                          style: TextStyle(color: gold, fontSize: 6.5 * s),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 28 * s,
+                    height: 28 * s,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: gold, width: 1.5 * s),
+                    ),
+                    child: Icon(Icons.schedule, size: 17 * s, color: gold),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 10 * s),
+
+            // Five prayer rows (real data)
+            for (final n in prayerNames)
+              _prayerRow(n, times.times[n]!, n == next.name),
+
+            SizedBox(height: 3 * s),
+
+            // Method note with dashed gold border
+            GestureDetector(
+              onTap: () => context.push('/method'),
+              child: CustomPaint(
+                foregroundPainter: _DashedRRectPainter(
+                  color: gold,
+                  radius: 10 * s,
+                  strokeWidth: 1.3 * s,
+                  dash: 4 * s,
+                  gap: 3 * s,
+                ),
+                child: Container(
+                  padding: EdgeInsets.all(10 * s),
+                  decoration: BoxDecoration(
+                    color: p.dark
+                        ? const Color(0xFF2A281A)
+                        : const Color(0xFFF6EFD6),
+                    borderRadius: BorderRadius.circular(10 * s),
+                  ),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'NEXT PRAYER',
-                        style: TextStyle(
+                      Container(
+                        width: 9 * s,
+                        height: 9 * s,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
                           color: gold,
-                          fontSize: 6 * s,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1 * s,
+                        ),
+                        child: Text(
+                          'i',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 6 * s,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                      SizedBox(height: 4 * s),
-                      Text(
-                        'Asr  14:55',
-                        style: TextStyle(
-                          color: cream,
-                          fontSize: 16 * s,
-                          fontWeight: FontWeight.bold,
+                      SizedBox(width: 6 * s),
+                      Expanded(
+                        child: Text(
+                          'Method: Karachi (Univ. of Islamic Sciences).\nTap to change.',
+                          style: TextStyle(
+                            color: p.text,
+                            fontSize: 6.5 * s,
+                            height: 1.4,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 2 * s),
-                      Text(
-                        'in 01:24:10',
-                        style: TextStyle(color: gold, fontSize: 6.5 * s),
                       ),
                     ],
                   ),
                 ),
-                Container(
-                  width: 28 * s,
-                  height: 28 * s,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: gold, width: 1.5 * s),
-                  ),
-                  child: Icon(Icons.schedule, size: 17 * s, color: gold),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: 10 * s),
-
-          // Five prayer rows
-          for (final p in prayers) _prayerRow(p.$1, p.$2),
-
-          SizedBox(height: 3 * s),
-
-          // Method note with dashed gold border
-          GestureDetector(
-            onTap: () => context.push('/method'),
-            child: CustomPaint(
-              foregroundPainter: _DashedRRectPainter(
-                color: gold,
-                radius: 10 * s,
-                strokeWidth: 1.3 * s,
-                dash: 4 * s,
-                gap: 3 * s,
-              ),
-              child: Container(
-                padding: EdgeInsets.all(10 * s),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF6EFD6),
-                  borderRadius: BorderRadius.circular(10 * s),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 9 * s,
-                      height: 9 * s,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: gold,
-                      ),
-                      child: Text(
-                        'i',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 6 * s,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 6 * s),
-                    Expanded(
-                      child: Text(
-                        'Method: Karachi (Univ. of Islamic Sciences).\nTap to change.',
-                        style: TextStyle(
-                          color: deepGreen,
-                          fontSize: 6.5 * s,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Flutter has no built-in dashed border, so we draw one.
