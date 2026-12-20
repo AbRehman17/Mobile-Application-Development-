@@ -13,30 +13,29 @@ class MethodScreen extends StatefulWidget {
 class _MethodScreenState extends State<MethodScreen> {
   int selected = 0;
 
-  // Radio: white circle with a ring; gold ring and dot when selected
-  Widget _radio(bool on, double s) => Container(
+  Widget _radio(bool on, double s, Pal p) => Container(
     width: 10 * s,
     height: 10 * s,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: Colors.white,
-      border: Border.all(color: on ? gold : deepGreen, width: 1.3 * s),
+      color: p.surface,
+      border: Border.all(color: on ? gold : p.text, width: 1.3 * s),
     ),
     child: on
         ? Center(
             child: Container(
               width: 4.5 * s,
               height: 4.5 * s,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF8A7420),
+                color: p.goldDark,
               ),
             ),
           )
         : null,
   );
 
-  Widget _method(int i, double s) {
+  Widget _method(int i, double s, Pal p) {
     final on = i == selected;
     return GestureDetector(
       onTap: () => setState(() => selected = i),
@@ -46,22 +45,22 @@ class _MethodScreenState extends State<MethodScreen> {
         margin: EdgeInsets.only(bottom: 7 * s),
         padding: EdgeInsets.symmetric(horizontal: 11 * s),
         decoration: BoxDecoration(
-          color: on ? const Color(0xFFF1E4B0) : const Color(0xFFE9E1C9),
+          color: on ? p.selected : p.card,
           borderRadius: BorderRadius.circular(9 * s),
           border: Border.all(
-            color: on ? gold : const Color(0xFFCBDDD2),
+            color: on ? gold : p.pale,
             width: on ? 1.8 * s : 1.2 * s,
           ),
         ),
         child: Row(
           children: [
-            _radio(on, s),
+            _radio(on, s, p),
             SizedBox(width: 10 * s),
             Expanded(
               child: Text(
                 methods[i],
                 style: TextStyle(
-                  color: deepGreen,
+                  color: p.text,
                   fontSize: 7.8 * s,
                   fontWeight: on ? FontWeight.bold : FontWeight.normal,
                 ),
@@ -77,9 +76,10 @@ class _MethodScreenState extends State<MethodScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
+    final p = Pal.of(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF9F1),
+      backgroundColor: p.bg,
       appBar: AppBar(
         toolbarHeight: 44 * s,
         titleSpacing: 0,
@@ -99,27 +99,24 @@ class _MethodScreenState extends State<MethodScreen> {
             padding: EdgeInsets.fromLTRB(12 * s, 14 * s, 12 * s, 18 * s),
             child: Column(
               children: [
-                // Top part scrolls on small screens (no overflow stripes)
                 Expanded(
                   child: ListView(
                     children: [
                       Text(
                         'Choose a method',
                         style: TextStyle(
-                          color: deepGreen,
+                          color: p.text,
                           fontSize: 9.5 * s,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       SizedBox(height: 9 * s),
-                      for (var i = 0; i < methods.length; i++) _method(i, s),
+                      for (var i = 0; i < methods.length; i++) _method(i, s, p),
                       SizedBox(height: 4 * s),
-
-                      // Info card with gold border
                       Container(
                         padding: EdgeInsets.all(10 * s),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFDF9F1),
+                          color: p.bg,
                           borderRadius: BorderRadius.circular(11 * s),
                           border: Border.all(color: gold, width: 1.6 * s),
                         ),
@@ -149,7 +146,7 @@ class _MethodScreenState extends State<MethodScreen> {
                                 Text(
                                   'Why times can differ',
                                   style: TextStyle(
-                                    color: deepGreen,
+                                    color: p.text,
                                     fontSize: 8.5 * s,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -160,7 +157,7 @@ class _MethodScreenState extends State<MethodScreen> {
                             Text(
                               'Each method uses its own Fajr and Isha angles, so times can differ by a few minutes. Pakistan commonly uses Karachi.',
                               style: TextStyle(
-                                color: deepGreen,
+                                color: p.text,
                                 fontSize: 6.8 * s,
                                 height: 1.4,
                               ),
@@ -169,7 +166,7 @@ class _MethodScreenState extends State<MethodScreen> {
                             Text(
                               'Data: Aladhan API',
                               style: TextStyle(
-                                color: deepGreen,
+                                color: p.text,
                                 fontSize: 6.8 * s,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -181,13 +178,12 @@ class _MethodScreenState extends State<MethodScreen> {
                   ),
                 ),
                 SizedBox(height: 10 * s),
-                // Apply button pinned at the bottom
                 SizedBox(
                   width: double.infinity,
                   height: 34 * s,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: deepGreen,
+                      backgroundColor: p.accent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13 * s),
                       ),

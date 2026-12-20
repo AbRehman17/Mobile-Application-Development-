@@ -14,6 +14,7 @@ class MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
+    final p = Pal.of(context);
     final location = GoRouterState.of(context).uri.path;
     final selected = _tabs.indexOf(location) < 0 ? 0 : _tabs.indexOf(location);
 
@@ -21,7 +22,7 @@ class MainShell extends StatelessWidget {
       body: child,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFFFDF9F1),
+          color: p.bg,
           border: Border(
             top: BorderSide(color: gold, width: 1.5 * s),
           ),
@@ -44,11 +45,9 @@ class MainShell extends StatelessWidget {
                             height: 13 * s,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: i == selected
-                                  ? gold
-                                  : const Color(0xFFCBDDD2),
+                              color: i == selected ? gold : p.pale,
                               border: i == selected
-                                  ? Border.all(color: deepGreen, width: 1.3 * s)
+                                  ? Border.all(color: p.text, width: 1.3 * s)
                                   : null,
                             ),
                           ),
@@ -56,7 +55,7 @@ class MainShell extends StatelessWidget {
                           Text(
                             _labels[i],
                             style: TextStyle(
-                              color: deepGreen,
+                              color: p.text,
                               fontSize: 6 * s,
                               fontWeight: i == selected
                                   ? FontWeight.bold

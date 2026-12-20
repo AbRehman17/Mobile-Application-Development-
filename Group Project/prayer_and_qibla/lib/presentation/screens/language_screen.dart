@@ -12,15 +12,14 @@ class LanguageScreen extends StatefulWidget {
 class _LanguageScreenState extends State<LanguageScreen> {
   String selected = 'EN';
 
-  // Gold ring radio button, with a dot when selected. s = scale factor.
-  Widget _radio(bool on, double s) => Container(
+  Widget _radio(bool on, double s, Pal p) => Container(
     width: 11 * s,
     height: 11 * s,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: Colors.white,
+      color: p.surface,
       border: Border.all(
-        color: on ? gold : deepGreen.withValues(alpha: 0.7),
+        color: on ? gold : p.text.withValues(alpha: 0.7),
         width: 1.2 * s,
       ),
     ),
@@ -29,16 +28,16 @@ class _LanguageScreenState extends State<LanguageScreen> {
             child: Container(
               width: 5 * s,
               height: 5 * s,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF8A7420),
+                color: p.goldDark,
               ),
             ),
           )
         : null,
   );
 
-  Widget _option(String code, String name, String note, double s) {
+  Widget _option(String code, String name, String note, double s, Pal p) {
     final on = selected == code;
     return GestureDetector(
       onTap: () => setState(() => selected = code),
@@ -47,10 +46,10 @@ class _LanguageScreenState extends State<LanguageScreen> {
         height: 77 * s,
         padding: EdgeInsets.symmetric(horizontal: 14 * s),
         decoration: BoxDecoration(
-          color: on ? const Color(0xFFF1E4B0) : const Color(0xFFE7E3D0),
+          color: on ? p.selected : p.card,
           borderRadius: BorderRadius.circular(14 * s),
           border: Border.all(
-            color: on ? gold : const Color(0xFFCFE0D2),
+            color: on ? gold : p.pale,
             width: on ? 2.2 * s : 1.5 * s,
           ),
         ),
@@ -60,9 +59,9 @@ class _LanguageScreenState extends State<LanguageScreen> {
               width: 31 * s,
               height: 31 * s,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: deepGreen,
+                color: p.accent,
               ),
               child: Text(
                 code,
@@ -82,7 +81,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                   Text(
                     name,
                     style: TextStyle(
-                      color: deepGreen,
+                      color: p.text,
                       fontWeight: FontWeight.bold,
                       fontSize: 11 * s,
                     ),
@@ -90,12 +89,12 @@ class _LanguageScreenState extends State<LanguageScreen> {
                   SizedBox(height: 3 * s),
                   Text(
                     note,
-                    style: TextStyle(color: deepGreen, fontSize: 6.5 * s),
+                    style: TextStyle(color: p.text, fontSize: 6.5 * s),
                   ),
                 ],
               ),
             ),
-            _radio(on, s),
+            _radio(on, s, p),
           ],
         ),
       ),
@@ -106,9 +105,10 @@ class _LanguageScreenState extends State<LanguageScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
+    final p = Pal.of(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF9F1),
+      backgroundColor: p.bg,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -123,7 +123,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                         Text(
                           'Choose language',
                           style: TextStyle(
-                            color: deepGreen,
+                            color: p.text,
                             fontSize: 17 * s,
                             fontWeight: FontWeight.bold,
                           ),
@@ -131,12 +131,12 @@ class _LanguageScreenState extends State<LanguageScreen> {
                         SizedBox(height: 3 * s),
                         Text(
                           'Zaban / Language',
-                          style: TextStyle(color: deepGreen, fontSize: 7.5 * s),
+                          style: TextStyle(color: p.text, fontSize: 7.5 * s),
                         ),
                         SizedBox(height: 16 * s),
-                        _option('EN', 'English', 'Left to right', s),
+                        _option('EN', 'English', 'Left to right', s, p),
                         SizedBox(height: 12 * s),
-                        _option('UR', 'Urdu', 'Right to left (RTL)', s),
+                        _option('UR', 'Urdu', 'Right to left (RTL)', s, p),
                       ],
                     ),
                   ),
@@ -148,7 +148,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                     child: Text(
                       'Urdu mode flips the whole layout. You can change this later in Settings.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: deepGreen, fontSize: 6.8 * s),
+                      style: TextStyle(color: p.text, fontSize: 6.8 * s),
                     ),
                   ),
                   SizedBox(
@@ -156,12 +156,11 @@ class _LanguageScreenState extends State<LanguageScreen> {
                     height: 38 * s,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: deepGreen,
+                        backgroundColor: p.accent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13 * s),
                         ),
                       ),
-                      // From Settings (push) go back; on first launch (go) continue.
                       onPressed: () => context.canPop()
                           ? context.pop()
                           : context.go('/permission'),
