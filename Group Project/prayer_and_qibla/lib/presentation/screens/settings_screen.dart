@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/strings.dart';
 import '../../app/theme.dart';
+import '../../data/place.dart';
 import '../../data/prayer_provider.dart';
 import '../../data/settings_provider.dart';
 
@@ -15,7 +17,7 @@ class SettingsScreen extends ConsumerWidget {
       builder: (c) => SimpleDialog(
         title: const Text('Location'),
         children: [
-          for (final o in ['Auto (GPS)', 'Lahore', 'Karachi', 'Islamabad'])
+          for (final o in ['Auto (GPS)', ...knownPlaces.keys])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, o),
               child: Text(o),
@@ -24,18 +26,15 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (choice == null) return;
-    ref.read(settingsProvider.notifier).setLocation(choice);
-    // Home and Timetable follow the choice ("Auto" = Lahore until GPS exists)
-    ref
-        .read(cityProvider.notifier)
-        .set(choice == 'Auto (GPS)' ? 'Lahore' : choice);
+    // Saves the choice and looks again (GPS popup if "Auto (GPS)")
+    ref.read(placeProvider.notifier).choose(choice);
   }
 
-  // Generic settings row. s = scale factor, p = palette.
   Widget _row({
     required double s,
     required Pal p,
     required String title,
+    required BuildContext context,
     String? subtitle,
     String? value,
     bool gold_ = false,
@@ -98,10 +97,11 @@ class SettingsScreen extends ConsumerWidget {
             if (trailing != null) trailing,
             if (chevron)
               Icon(
-                Icons.chevron_right,
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left
+                    : Icons.chevron_right,
                 size: 13 * s,
                 color: p.text,
-                weight: 700,
               ),
           ],
         ),
@@ -109,7 +109,6 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  // 12h / 24h toggle
   Widget _timeToggle(double s, Pal p, bool use12h, WidgetRef ref) {
     Widget side(String label, bool selected, bool value) => GestureDetector(
       onTap: () => ref.read(settingsProvider.notifier).setUse12h(value),
@@ -167,6 +166,7 @@ class SettingsScreen extends ConsumerWidget {
     final p = Pal.of(context);
     final st = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final lang = st.language;
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -174,7 +174,7 @@ class SettingsScreen extends ConsumerWidget {
         toolbarHeight: 44 * s,
         titleSpacing: 15 * s,
         title: Text(
-          'Settings',
+          t(lang, 'settings'),
           style: TextStyle(fontSize: 14 * s, fontWeight: FontWeight.bold),
         ),
       ),
@@ -185,40 +185,45 @@ class SettingsScreen extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(10 * s, 14 * s, 10 * s, 12 * s),
             children: [
               _row(
+                context: context,
                 s: s,
                 p: p,
-                title: 'Language',
-                value: st.language == 'UR' ? 'Urdu' : 'English',
+                title: t(lang, 'language'),
+                value: lang == 'UR' ? t(lang, 'urdu') : t(lang, 'english'),
                 chevron: true,
                 onTap: () => context.push('/language'),
               ),
               _row(
+                context: context,
                 s: s,
                 p: p,
-                title: 'Calculation method',
+                title: t(lang, 'method'),
                 value: methodShortName(st.methodId),
                 gold_: true,
                 chevron: true,
                 onTap: () => context.push('/method'),
               ),
               _row(
+                context: context,
                 s: s,
                 p: p,
-                title: 'Location',
+                title: t(lang, 'location'),
                 value: st.location,
                 chevron: true,
                 onTap: () => _chooseLocation(context, ref),
               ),
               _row(
+                context: context,
                 s: s,
                 p: p,
-                title: 'Time format',
+                title: t(lang, 'timeFormat'),
                 trailing: _timeToggle(s, p, st.use12h, ref),
               ),
               _row(
+                context: context,
                 s: s,
                 p: p,
-                title: 'Notifications',
+                title: t(lang, 'notifications'),
                 trailing: _switch(
                   s,
                   p,
@@ -227,15 +232,17 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               _row(
+                context: context,
                 s: s,
                 p: p,
-                title: 'Dark mode',
+                title: t(lang, 'darkMode'),
                 trailing: _switch(s, p, st.dark, notifier.setDark),
               ),
               _row(
+                context: context,
                 s: s,
                 p: p,
-                title: 'About and data source',
+                title: t(lang, 'about'),
                 subtitle: 'Aladhan API',
                 chevron: true,
                 onTap: () => showAboutDialog(

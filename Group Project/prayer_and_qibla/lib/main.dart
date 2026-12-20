@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +24,7 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final isUrdu = settings.language == 'UR';
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'Prayer & Qibla',
@@ -30,6 +32,15 @@ class MyApp extends ConsumerWidget {
       darkTheme: darkTheme,
       themeMode: settings.themeMode,
       routerConfig: appRouter,
+      // The locale decides the text direction: Urdu = right to left.
+      // This flips EVERY screen's layout (Rows, padding, back arrows).
+      locale: Locale(isUrdu ? 'ur' : 'en'),
+      supportedLocales: const [Locale('en'), Locale('ur')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
     );
   }
 }

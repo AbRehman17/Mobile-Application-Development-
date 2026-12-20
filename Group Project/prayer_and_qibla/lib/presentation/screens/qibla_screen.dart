@@ -1,13 +1,43 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../data/place.dart';
+import '../../data/prayer_provider.dart';
+import '../../data/qibla_math.dart';
 
-class QiblaScreen extends StatelessWidget {
+class QiblaScreen extends ConsumerStatefulWidget {
   const QiblaScreen({super.key});
+  @override
+  ConsumerState<QiblaScreen> createState() => _QiblaScreenState();
+}
 
-  static const double qiblaDegrees = 266; // fake data until the compass lab
+class _QiblaScreenState extends ConsumerState<QiblaScreen> {
+  StreamSubscription<CompassEvent>? _sub;
+  double?
+  _heading; // where the phone points, degrees from North (null = no sensor)
+
+  @override
+  void initState() {
+    super.initState();
+    // The compass sensor exists on phones only, not in the browser.
+    if (!kIsWeb) {
+      _sub = FlutterCompass.events?.listen((e) {
+        if (mounted) setState(() => _heading = e.heading);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel(); // always stop listening when the screen closes
+    super.dispose();
+  }
 
   Widget _dir(String t, Alignment a, double s, Pal p, {bool bold = false}) =>
       Align(
@@ -45,6 +75,28 @@ class QiblaScreen extends StatelessWidget {
     final s = width / 215;
     final p = Pal.of(context);
     final compass = 160 * s;
+
+    // Where are we? GPS place, or Lahore if GPS is not available.
+    final placeAsync = ref.watch(placeProvider);
+    final place = placeAsync.value ?? knownPlaces['Lahore']!;
+    final placeLabel = placeAsync.isLoading
+        ? 'Finding location...'
+        : placeAsync.value == null
+        ? 'Lahore (default)'
+        : place.fromGps
+        ? 'Your location (GPS)'
+        : place.name;
+
+    final qibla = qiblaBearing(place.lat, place.lng);
+    final heading = _heading ?? 0; // no sensor: North is "up"
+    final needleAngle = (qibla - heading) * math.pi / 180;
+    final dialAngle = -heading * math.pi / 180;
+
+    final status = _heading != null
+        ? 'Compass ready'
+        : kIsWeb
+        ? 'No compass on this device'
+        : 'Waiting for compass...';
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -93,19 +145,24 @@ class QiblaScreen extends StatelessWidget {
                         border: Border.all(color: p.pale, width: 2 * s),
                       ),
                     ),
-                    SizedBox(
-                      width: compass,
-                      height: compass,
-                      child: Stack(
-                        children: [
-                          _dir('N', Alignment.topCenter, s, p, bold: true),
-                          _dir('E', Alignment.centerRight, s, p),
-                          _dir('S', Alignment.bottomCenter, s, p),
-                        ],
+                    // The N/E/S letters turn against the phone's heading
+                    Transform.rotate(
+                      angle: dialAngle,
+                      child: SizedBox(
+                        width: compass,
+                        height: compass,
+                        child: Stack(
+                          children: [
+                            _dir('N', Alignment.topCenter, s, p, bold: true),
+                            _dir('E', Alignment.centerRight, s, p),
+                            _dir('S', Alignment.bottomCenter, s, p),
+                          ],
+                        ),
                       ),
                     ),
+                    // The needle points to the Kaaba
                     Transform.rotate(
-                      angle: qiblaDegrees * math.pi / 180,
+                      angle: needleAngle,
                       child: SizedBox(
                         width: compass - 20 * s,
                         height: compass - 20 * s,
@@ -118,7 +175,7 @@ class QiblaScreen extends StatelessWidget {
               ),
               SizedBox(height: 16 * s),
               Text(
-                '${qiblaDegrees.toInt()}° from North',
+                '${qibla.round()}° from North',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: p.text,
@@ -128,7 +185,7 @@ class QiblaScreen extends StatelessWidget {
               ),
               SizedBox(height: 3 * s),
               Text(
-                'Lahore (GPS)',
+                placeLabel,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: p.text, fontSize: 7.5 * s),
               ),
@@ -157,7 +214,7 @@ class QiblaScreen extends StatelessWidget {
                       ),
                       SizedBox(width: 6 * s),
                       Text(
-                        'Compass ready',
+                        status,
                         style: TextStyle(
                           color: p.text,
                           fontWeight: FontWeight.bold,

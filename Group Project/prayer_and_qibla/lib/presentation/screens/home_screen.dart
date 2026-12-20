@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../data/place.dart';
 import '../../data/prayer_provider.dart';
 import '../../data/prayer_times.dart';
 import '../../data/settings_provider.dart';
@@ -19,8 +20,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const _cities = ['Lahore', 'Karachi', 'Islamabad'];
-
   Timer? _ticker;
   DateTime _now = DateTime.now();
 
@@ -35,7 +34,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
-    _ticker?.cancel(); // always stop timers when the screen closes
+    _ticker?.cancel();
     super.dispose();
   }
 
@@ -45,7 +44,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       builder: (c) => SimpleDialog(
         title: const Text('Choose city'),
         children: [
-          for (final o in _cities)
+          for (final o in knownPlaces.keys)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, o),
               child: Text('$o, Pakistan'),
@@ -53,16 +52,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
       ),
     );
-    if (choice == null) return;
-    ref.read(cityProvider.notifier).set(choice);
-    ref.read(settingsProvider.notifier).setLocation(choice); // saved
+    if (choice != null) ref.read(placeProvider.notifier).choose(choice);
   }
 
-  // Real GPS comes in the hardware lab. For now it picks Lahore.
-  void _turnOnLocation() {
-    ref.read(cityProvider.notifier).set('Lahore');
-    ref.read(settingsProvider.notifier).setLocation('Auto (GPS)');
-  }
+  // Asks the device for GPS (the browser or phone shows a permission popup).
+  void _turnOnLocation() =>
+      ref.read(placeProvider.notifier).choose('Auto (GPS)');
 
   void _showSaved() {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -77,73 +72,74 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
     final p = Pal.of(context);
-    final city = ref.watch(cityProvider);
     final st = ref.watch(settingsProvider);
 
-    Widget body;
-    if (city == null) {
-      // EMPTY: no location chosen
-      body = CenteredMessage(
-        icon: Icons.location_off,
-        title: 'No location yet',
-        message:
-            'Turn on location or pick your city to see today\'s prayer times.',
-        buttons: [
-          PrimaryButton(label: 'Turn on location', onPressed: _turnOnLocation),
-          OutlinedButton(
-            onPressed: _chooseCity,
-            child: const Text('Choose city'),
-          ),
+    Widget loading() => Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text('Getting prayer times...', style: TextStyle(color: p.text)),
+          Text('Finding your location...', style: TextStyle(color: p.text)),
         ],
-      );
-    } else {
-      // The three states of real data: loading, error, data
-      body = ref
-          .watch(todayTimesProvider)
-          .when(
-            loading: () => Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Getting prayer times...',
-                    style: TextStyle(color: p.text),
-                  ),
-                  Text(
-                    'Finding your location...',
-                    style: TextStyle(color: p.text),
-                  ),
-                ],
-              ),
-            ),
-            error: (e, _) => CenteredMessage(
-              icon: Icons.error_outline,
-              title: 'Could not load times',
-              message: '$e. Check your internet and try again.',
-              buttons: [
-                PrimaryButton(
-                  label: 'Retry',
-                  onPressed: () => ref.invalidate(todayTimesProvider),
-                ),
-                OutlinedButton(
-                  onPressed: _showSaved,
-                  child: const Text('Show saved times'),
-                ),
-              ],
-            ),
-            data: (times) => _HomeData(
-              s: s,
-              p: p,
-              city: city,
-              times: times,
-              now: _now,
-              use12h: st.use12h,
-              methodName: methodShortName(st.methodId),
-            ),
-          );
-    }
+      ),
+    );
+
+    // EMPTY: GPS off / denied / nothing chosen
+    Widget empty(String? reason) => CenteredMessage(
+      icon: Icons.location_off,
+      title: 'No location yet',
+      message:
+          reason ??
+          'Turn on location or pick your city to see today\'s prayer times.',
+      buttons: [
+        PrimaryButton(label: 'Turn on location', onPressed: _turnOnLocation),
+        OutlinedButton(
+          onPressed: _chooseCity,
+          child: const Text('Choose city'),
+        ),
+      ],
+    );
+
+    // Two layers of real data: the place (GPS), then the times (API)
+    final body = ref
+        .watch(placeProvider)
+        .when(
+          loading: loading,
+          error: (e, _) => empty('$e'),
+          data: (place) => place == null
+              ? empty(null)
+              : ref
+                    .watch(todayTimesProvider)
+                    .when(
+                      loading: loading,
+                      error: (e, _) => CenteredMessage(
+                        icon: Icons.error_outline,
+                        title: 'Could not load times',
+                        message: '$e. Check your internet and try again.',
+                        buttons: [
+                          PrimaryButton(
+                            label: 'Retry',
+                            onPressed: () => ref.invalidate(todayTimesProvider),
+                          ),
+                          OutlinedButton(
+                            onPressed: _showSaved,
+                            child: const Text('Show saved times'),
+                          ),
+                        ],
+                      ),
+                      data: (times) => _HomeData(
+                        s: s,
+                        p: p,
+                        place: place,
+                        times: times,
+                        now: _now,
+                        use12h: st.use12h,
+                        methodName: methodShortName(st.methodId),
+                      ),
+                    ),
+        );
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -159,7 +155,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.bug_report),
             onSelected: (v) {
-              if (v == 'empty') ref.read(cityProvider.notifier).set(null);
+              if (v == 'empty') ref.read(placeProvider.notifier).clear();
               if (v == 'reload') ref.invalidate(todayTimesProvider);
             },
             itemBuilder: (_) => const [
@@ -178,15 +174,15 @@ class _HomeData extends StatelessWidget {
   const _HomeData({
     required this.s,
     required this.p,
-    required this.city,
+    required this.place,
     required this.times,
     required this.now,
     required this.use12h,
     required this.methodName,
   });
-  final double s; // scale factor (screen width / 215)
+  final double s;
   final Pal p;
-  final String city;
+  final Place place;
   final PrayerTimes times;
   final DateTime now;
   final bool use12h;
@@ -283,14 +279,18 @@ class _HomeData extends StatelessWidget {
               children: [
                 Icon(Icons.location_on, size: 11 * s, color: p.text),
                 SizedBox(width: 3 * s),
-                Text(
-                  '$city, Pakistan',
-                  style: TextStyle(
-                    color: p.text,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 7.5 * s,
+                Flexible(
+                  child: Text(
+                    place.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: p.text,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 7.5 * s,
+                    ),
                   ),
                 ),
+                SizedBox(width: 6 * s),
                 const Spacer(),
                 Text(
                   _dateText(now),
@@ -354,7 +354,6 @@ class _HomeData extends StatelessWidget {
             ),
             SizedBox(height: 10 * s),
 
-            // Five prayer rows (real data, in the chosen time format)
             for (final n in prayerNames)
               _prayerRow(
                 n,

@@ -2,68 +2,111 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import 'aladhan_repository.dart';
+import 'location_service.dart';
 import 'month_times.dart';
+import 'place.dart';
 import 'prayer_repository.dart';
 import 'prayer_times.dart';
 import 'settings_provider.dart';
 
-// THE ONE LINE you change when the data source changes.
+// The repository provider connects the app to the Aladhan API.
 final prayerRepositoryProvider = Provider<PrayerRepository>(
   (ref) => AladhanRepository(http.Client()),
 );
 
-// The chosen city. null = no location yet (the "empty" state on Home).
-// It starts from the saved Location setting ("Auto (GPS)" means Lahore
-// until real GPS arrives in the hardware lab).
-class CityNotifier extends Notifier<String?> {
+// Manages the user's location.
+// It can be a GPS location or a manually selected city.
+class PlaceNotifier extends AsyncNotifier<Place?> {
   @override
-  String? build() {
+  Future<Place?> build() async {
     final saved = ref.read(settingsProvider).location;
-    return saved == 'Auto (GPS)' ? 'Lahore' : saved;
+
+    // Check whether the user saved a city.
+    final known = knownPlaces[saved];
+
+    if (known != null) {
+      return known;
+    }
+
+    // If Auto (GPS) is selected, request the current location.
+    final pos = await currentPosition();
+
+    return Place(
+      name: 'My location',
+      lat: pos.lat,
+      lng: pos.lng,
+      fromGps: true,
+    );
   }
 
-  void set(String? city) => state = city;
+  // Save the selected city or Auto (GPS), then reload the location.
+  void choose(String location) {
+    ref.read(settingsProvider.notifier).setLocation(location);
+    ref.invalidateSelf();
+  }
+
+  // Clear the current location.
+  void clear() {
+    state = const AsyncData(null);
+  }
 }
 
-final cityProvider = NotifierProvider<CityNotifier, String?>(CityNotifier.new);
-
-// Today's times. Refetches when the city or the method changes.
-final todayTimesProvider = FutureProvider<PrayerTimes>(
-  (ref) {
-    final city = ref.watch(cityProvider)!; // Home checks for null first
-    final method = ref.watch(settingsProvider.select((s) => s.methodId));
-    return ref.watch(prayerRepositoryProvider).today(city, 'Pakistan', method);
-  },
-  // Riverpod 3 only. Version 2? Delete this line.
-  retry: (count, error) => null,
+// Makes the location available to the whole application.
+final placeProvider = AsyncNotifierProvider<PlaceNotifier, Place?>(
+  PlaceNotifier.new,
 );
 
-// The month shown on the Timetable (always day 1 of that month).
+// Today's prayer times.
+// Refetches when the location or calculation method changes.
+final todayTimesProvider = FutureProvider<PrayerTimes>((ref) async {
+  final place = await ref.watch(placeProvider.future);
+
+  if (place == null) {
+    throw ApiException('No location');
+  }
+
+  final method = ref.watch(settingsProvider.select((s) => s.methodId));
+
+  return ref.watch(prayerRepositoryProvider).today(place, method);
+});
+
+// Manages the currently selected month.
 class MonthNotifier extends Notifier<DateTime> {
   @override
   DateTime build() {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month);
+    final now = DateTime.now();
+
+    return DateTime(now.year, now.month);
   }
 
-  // delta = -1 (previous month) or +1 (next month)
-  void shift(int delta) => state = DateTime(state.year, state.month + delta);
+  // Move to the previous or next month.
+  void shift(int delta) {
+    state = DateTime(state.year, state.month + delta);
+  }
 }
 
 final monthProvider = NotifierProvider<MonthNotifier, DateTime>(
   MonthNotifier.new,
 );
 
-// A whole month of times. Refetches when city, month or method changes.
-final monthTimesProvider = FutureProvider<List<DayTimes>>(
-  (ref) {
-    final city = ref.watch(cityProvider) ?? 'Lahore';
-    final m = ref.watch(monthProvider);
-    final method = ref.watch(settingsProvider.select((s) => s.methodId));
-    return ref
-        .watch(prayerRepositoryProvider)
-        .month(city, 'Pakistan', m.year, m.month, method);
-  },
-  // Riverpod 3 only. Version 2? Delete this line.
-  retry: (count, error) => null,
-);
+// Monthly prayer timetable.
+// If GPS fails, Lahore is used as the fallback location.
+final monthTimesProvider = FutureProvider<List<DayTimes>>((ref) async {
+  final lahore = knownPlaces['Lahore']!;
+
+  Place place;
+
+  try {
+    place = await ref.watch(placeProvider.future) ?? lahore;
+  } on LocationException {
+    place = lahore;
+  }
+
+  final month = ref.watch(monthProvider);
+
+  final method = ref.watch(settingsProvider.select((s) => s.methodId));
+
+  return ref
+      .watch(prayerRepositoryProvider)
+      .month(place, month.year, month.month, method);
+});

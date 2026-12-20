@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/strings.dart';
 import '../../app/theme.dart';
+import '../../data/settings_provider.dart';
 
-class MainShell extends StatelessWidget {
+class MainShell extends ConsumerWidget {
   const MainShell({super.key, required this.child});
   final Widget child; // the current tab's screen
 
   static const _tabs = ['/', '/qibla', '/times', '/reminders', '/settings'];
-  static const _labels = ['Home', 'Qibla', 'Times', 'Alerts', 'Settings'];
+  static const _keys = ['home', 'qibla', 'times', 'alerts', 'settings'];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
     final p = Pal.of(context);
+    final lang = ref.watch(settingsProvider).language;
     final location = GoRouterState.of(context).uri.path;
     final selected = _tabs.indexOf(location) < 0 ? 0 : _tabs.indexOf(location);
 
@@ -53,7 +57,7 @@ class MainShell extends StatelessWidget {
                           ),
                           SizedBox(height: 3 * s),
                           Text(
-                            _labels[i],
+                            t(lang, _keys[i]),
                             style: TextStyle(
                               color: p.text,
                               fontSize: 6 * s,

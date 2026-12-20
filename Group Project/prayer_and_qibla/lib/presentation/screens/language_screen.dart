@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/strings.dart';
 import '../../app/theme.dart';
+import '../../data/settings_provider.dart';
 
-class LanguageScreen extends StatefulWidget {
+class LanguageScreen extends ConsumerWidget {
   const LanguageScreen({super.key});
-  @override
-  State<LanguageScreen> createState() => _LanguageScreenState();
-}
-
-class _LanguageScreenState extends State<LanguageScreen> {
-  String selected = 'EN';
 
   Widget _radio(bool on, double s, Pal p) => Container(
     width: 11 * s,
@@ -37,10 +34,19 @@ class _LanguageScreenState extends State<LanguageScreen> {
         : null,
   );
 
-  Widget _option(String code, String name, String note, double s, Pal p) {
+  Widget _option(
+    WidgetRef ref,
+    String selected,
+    String code,
+    String name,
+    String note,
+    double s,
+    Pal p,
+  ) {
     final on = selected == code;
     return GestureDetector(
-      onTap: () => setState(() => selected = code),
+      // SAVE the choice. The whole app redraws in that language/direction.
+      onTap: () => ref.read(settingsProvider.notifier).setLanguage(code),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         height: 77 * s,
@@ -102,10 +108,11 @@ class _LanguageScreenState extends State<LanguageScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
     final p = Pal.of(context);
+    final lang = ref.watch(settingsProvider).language;
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -121,7 +128,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                     child: ListView(
                       children: [
                         Text(
-                          'Choose language',
+                          t(lang, 'chooseLanguage'),
                           style: TextStyle(
                             color: p.text,
                             fontSize: 17 * s,
@@ -134,9 +141,25 @@ class _LanguageScreenState extends State<LanguageScreen> {
                           style: TextStyle(color: p.text, fontSize: 7.5 * s),
                         ),
                         SizedBox(height: 16 * s),
-                        _option('EN', 'English', 'Left to right', s, p),
+                        _option(
+                          ref,
+                          lang,
+                          'EN',
+                          t(lang, 'english'),
+                          t(lang, 'ltr'),
+                          s,
+                          p,
+                        ),
                         SizedBox(height: 12 * s),
-                        _option('UR', 'Urdu', 'Right to left (RTL)', s, p),
+                        _option(
+                          ref,
+                          lang,
+                          'UR',
+                          t(lang, 'urdu'),
+                          t(lang, 'rtl'),
+                          s,
+                          p,
+                        ),
                       ],
                     ),
                   ),
@@ -146,7 +169,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                       vertical: 16 * s,
                     ),
                     child: Text(
-                      'Urdu mode flips the whole layout. You can change this later in Settings.',
+                      t(lang, 'rtlNote'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: p.text, fontSize: 6.8 * s),
                     ),
@@ -165,7 +188,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                           ? context.pop()
                           : context.go('/permission'),
                       child: Text(
-                        'Continue',
+                        t(lang, 'continue'),
                         style: TextStyle(
                           fontSize: 8.5 * s,
                           fontWeight: FontWeight.bold,
