@@ -11,11 +11,12 @@ class ApiException implements Exception {
 
 // The contract. Screens only know THIS, never HTTP.
 abstract class PrayerRepository {
-  Future<PrayerTimes> today(String city, String country);
+  Future<PrayerTimes> today(String city, String country, int method);
   Future<List<DayTimes>> month(
     String city,
     String country,
     int year,
     int month,
+    int method,
   );
 }

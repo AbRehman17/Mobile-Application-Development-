@@ -5,6 +5,7 @@ import 'aladhan_repository.dart';
 import 'month_times.dart';
 import 'prayer_repository.dart';
 import 'prayer_times.dart';
+import 'settings_provider.dart';
 
 // THE ONE LINE you change when the data source changes.
 final prayerRepositoryProvider = Provider<PrayerRepository>(
@@ -12,23 +13,28 @@ final prayerRepositoryProvider = Provider<PrayerRepository>(
 );
 
 // The chosen city. null = no location yet (the "empty" state on Home).
+// It starts from the saved Location setting ("Auto (GPS)" means Lahore
+// until real GPS arrives in the hardware lab).
 class CityNotifier extends Notifier<String?> {
   @override
-  String? build() => 'Lahore';
+  String? build() {
+    final saved = ref.read(settingsProvider).location;
+    return saved == 'Auto (GPS)' ? 'Lahore' : saved;
+  }
 
   void set(String? city) => state = city;
 }
 
 final cityProvider = NotifierProvider<CityNotifier, String?>(CityNotifier.new);
 
-// Today's times. Refetches by itself when the city changes.
+// Today's times. Refetches when the city or the method changes.
 final todayTimesProvider = FutureProvider<PrayerTimes>(
   (ref) {
     final city = ref.watch(cityProvider)!; // Home checks for null first
-    return ref.watch(prayerRepositoryProvider).today(city, 'Pakistan');
+    final method = ref.watch(settingsProvider.select((s) => s.methodId));
+    return ref.watch(prayerRepositoryProvider).today(city, 'Pakistan', method);
   },
-  // Riverpod 3 only: show the error at once instead of retrying.
-  // Version 2? Delete this line.
+  // Riverpod 3 only. Version 2? Delete this line.
   retry: (count, error) => null,
 );
 
@@ -48,14 +54,15 @@ final monthProvider = NotifierProvider<MonthNotifier, DateTime>(
   MonthNotifier.new,
 );
 
-// A whole month of times. Refetches when the city OR the month changes.
+// A whole month of times. Refetches when city, month or method changes.
 final monthTimesProvider = FutureProvider<List<DayTimes>>(
   (ref) {
     final city = ref.watch(cityProvider) ?? 'Lahore';
     final m = ref.watch(monthProvider);
+    final method = ref.watch(settingsProvider.select((s) => s.methodId));
     return ref
         .watch(prayerRepositoryProvider)
-        .month(city, 'Pakistan', m.year, m.month);
+        .month(city, 'Pakistan', m.year, m.month, method);
   },
   // Riverpod 3 only. Version 2? Delete this line.
   retry: (count, error) => null,

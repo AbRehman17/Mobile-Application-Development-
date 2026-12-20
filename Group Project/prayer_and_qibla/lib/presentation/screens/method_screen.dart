@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../data/sample_data.dart';
+import '../../data/settings_provider.dart';
 
-class MethodScreen extends StatefulWidget {
+class MethodScreen extends ConsumerStatefulWidget {
   const MethodScreen({super.key});
   @override
-  State<MethodScreen> createState() => _MethodScreenState();
+  ConsumerState<MethodScreen> createState() => _MethodScreenState();
 }
 
-class _MethodScreenState extends State<MethodScreen> {
-  int selected = 0;
+class _MethodScreenState extends ConsumerState<MethodScreen> {
+  // The row the user has tapped (a draft until Apply).
+  late int selected = methodIds
+      .indexOf(ref.read(settingsProvider).methodId)
+      .clamp(0, 3);
 
   Widget _radio(bool on, double s, Pal p) => Container(
     width: 10 * s,
@@ -58,7 +62,7 @@ class _MethodScreenState extends State<MethodScreen> {
             SizedBox(width: 10 * s),
             Expanded(
               child: Text(
-                methods[i],
+                methodNames[i],
                 style: TextStyle(
                   color: p.text,
                   fontSize: 7.8 * s,
@@ -111,7 +115,8 @@ class _MethodScreenState extends State<MethodScreen> {
                         ),
                       ),
                       SizedBox(height: 9 * s),
-                      for (var i = 0; i < methods.length; i++) _method(i, s, p),
+                      for (var i = 0; i < methodNames.length; i++)
+                        _method(i, s, p),
                       SizedBox(height: 4 * s),
                       Container(
                         padding: EdgeInsets.all(10 * s),
@@ -188,7 +193,13 @@ class _MethodScreenState extends State<MethodScreen> {
                         borderRadius: BorderRadius.circular(13 * s),
                       ),
                     ),
-                    onPressed: () => context.pop(),
+                    onPressed: () {
+                      // APPLY: save the method. Home and Timetable refetch.
+                      ref
+                          .read(settingsProvider.notifier)
+                          .setMethod(methodIds[selected]);
+                      context.pop();
+                    },
                     child: Text(
                       'Apply',
                       style: TextStyle(

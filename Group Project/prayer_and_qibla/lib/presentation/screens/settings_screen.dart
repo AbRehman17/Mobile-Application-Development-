@@ -3,20 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../data/prayer_provider.dart';
 import '../../data/settings_provider.dart';
 
-class SettingsScreen extends ConsumerStatefulWidget {
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
-  @override
-  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
-}
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  bool use12h = true;
-  bool notifications = true;
-  String location = 'Auto (GPS)';
-
-  Future<void> _chooseLocation() async {
+  Future<void> _chooseLocation(BuildContext context, WidgetRef ref) async {
     final choice = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
@@ -30,7 +23,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
-    if (choice != null && mounted) setState(() => location = choice);
+    if (choice == null) return;
+    ref.read(settingsProvider.notifier).setLocation(choice);
+    // Home and Timetable follow the choice ("Auto" = Lahore until GPS exists)
+    ref
+        .read(cityProvider.notifier)
+        .set(choice == 'Auto (GPS)' ? 'Lahore' : choice);
   }
 
   // Generic settings row. s = scale factor, p = palette.
@@ -112,28 +110,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   // 12h / 24h toggle
-  Widget _timeToggle(double s, Pal p) {
-    Widget side(String label, bool selected, VoidCallback onTap) =>
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 24 * s,
-            height: 15 * s,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? p.accent : p.surface,
-              borderRadius: BorderRadius.circular(5 * s),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? Colors.white : p.text,
-                fontWeight: FontWeight.bold,
-                fontSize: 6.5 * s,
-              ),
-            ),
+  Widget _timeToggle(double s, Pal p, bool use12h, WidgetRef ref) {
+    Widget side(String label, bool selected, bool value) => GestureDetector(
+      onTap: () => ref.read(settingsProvider.notifier).setUse12h(value),
+      child: Container(
+        width: 24 * s,
+        height: 15 * s,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? p.accent : p.surface,
+          borderRadius: BorderRadius.circular(5 * s),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : p.text,
+            fontWeight: FontWeight.bold,
+            fontSize: 6.5 * s,
           ),
-        );
+        ),
+      ),
+    );
 
     return Container(
       padding: EdgeInsets.all(1.5 * s),
@@ -144,10 +141,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          side('12h', use12h, () => setState(() => use12h = true)),
-          side('24h', !use12h, () => setState(() => use12h = false)),
-        ],
+        children: [side('12h', use12h, true), side('24h', !use12h, false)],
       ),
     );
   }
@@ -167,11 +161,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
     final p = Pal.of(context);
-    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final st = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -193,7 +188,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 s: s,
                 p: p,
                 title: 'Language',
-                value: 'English',
+                value: st.language == 'UR' ? 'Urdu' : 'English',
                 chevron: true,
                 onTap: () => context.push('/language'),
               ),
@@ -201,7 +196,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 s: s,
                 p: p,
                 title: 'Calculation method',
-                value: 'Karachi',
+                value: methodShortName(st.methodId),
                 gold_: true,
                 chevron: true,
                 onTap: () => context.push('/method'),
@@ -210,15 +205,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 s: s,
                 p: p,
                 title: 'Location',
-                value: location,
+                value: st.location,
                 chevron: true,
-                onTap: _chooseLocation,
+                onTap: () => _chooseLocation(context, ref),
               ),
               _row(
                 s: s,
                 p: p,
                 title: 'Time format',
-                trailing: _timeToggle(s, p),
+                trailing: _timeToggle(s, p, st.use12h, ref),
               ),
               _row(
                 s: s,
@@ -227,21 +222,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 trailing: _switch(
                   s,
                   p,
-                  notifications,
-                  (v) => setState(() => notifications = v),
+                  st.notifications,
+                  notifier.setNotifications,
                 ),
               ),
-              // GOLD: this switch changes the look of the whole app
               _row(
                 s: s,
                 p: p,
                 title: 'Dark mode',
-                trailing: _switch(
-                  s,
-                  p,
-                  isDark,
-                  (v) => ref.read(themeModeProvider.notifier).setDark(v),
-                ),
+                trailing: _switch(s, p, st.dark, notifier.setDark),
               ),
               _row(
                 s: s,

@@ -12,13 +12,10 @@ class AladhanRepository implements PrayerRepository {
   AladhanRepository(this._client);
   final http.Client _client;
 
-  // Method 1 = University of Islamic Sciences, Karachi.
-  static const _method = '1';
-
   // Turns every failure into a short readable message.
   Future<T> _guard<T>(Future<T> Function() call) async {
     try {
-      return await call().timeout(const Duration(seconds: 10));
+      return await call().timeout(const Duration(seconds: 25));
     } on TimeoutException {
       throw ApiException('Request timed out');
     } on http.ClientException {
@@ -38,19 +35,20 @@ class AladhanRepository implements PrayerRepository {
   );
 
   @override
-  Future<PrayerTimes> today(String city, String country) => _guard(() async {
-    final uri = Uri.https('api.aladhan.com', '/v1/timingsByCity', {
-      'city': city,
-      'country': country,
-      'method': _method,
-    });
-    final res = await _client.get(uri);
-    if (res.statusCode != 200) {
-      throw ApiException('Server said ${res.statusCode}');
-    }
-    final timings = (jsonDecode(res.body) as Map)['data']['timings'] as Map;
-    return _parse(timings);
-  });
+  Future<PrayerTimes> today(String city, String country, int method) =>
+      _guard(() async {
+        final uri = Uri.https('api.aladhan.com', '/v1/timingsByCity', {
+          'city': city,
+          'country': country,
+          'method': '$method',
+        });
+        final res = await _client.get(uri);
+        if (res.statusCode != 200) {
+          throw ApiException('Server said ${res.statusCode}');
+        }
+        final timings = (jsonDecode(res.body) as Map)['data']['timings'] as Map;
+        return _parse(timings);
+      });
 
   @override
   Future<List<DayTimes>> month(
@@ -58,11 +56,12 @@ class AladhanRepository implements PrayerRepository {
     String country,
     int year,
     int month,
+    int method,
   ) => _guard(() async {
     final uri = Uri.https(
       'api.aladhan.com',
       '/v1/calendarByCity/$year/$month',
-      {'city': city, 'country': country, 'method': _method},
+      {'city': city, 'country': country, 'method': '$method'},
     );
     final res = await _client.get(uri);
     if (res.statusCode != 200) {

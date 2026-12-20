@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
 import '../../data/prayer_provider.dart';
 import '../../data/prayer_times.dart';
+import '../../data/settings_provider.dart';
+import '../../data/time_format.dart';
 import '../widgets/centered_message.dart';
 import '../widgets/primary_button.dart';
 
@@ -51,11 +53,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
       ),
     );
-    if (choice != null) ref.read(cityProvider.notifier).set(choice);
+    if (choice == null) return;
+    ref.read(cityProvider.notifier).set(choice);
+    ref.read(settingsProvider.notifier).setLocation(choice); // saved
   }
 
   // Real GPS comes in the hardware lab. For now it picks Lahore.
-  void _turnOnLocation() => ref.read(cityProvider.notifier).set('Lahore');
+  void _turnOnLocation() {
+    ref.read(cityProvider.notifier).set('Lahore');
+    ref.read(settingsProvider.notifier).setLocation('Auto (GPS)');
+  }
 
   void _showSaved() {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -71,6 +78,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final s = width / 215;
     final p = Pal.of(context);
     final city = ref.watch(cityProvider);
+    final st = ref.watch(settingsProvider);
 
     Widget body;
     if (city == null) {
@@ -125,8 +133,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ],
             ),
-            data: (times) =>
-                _HomeData(s: s, p: p, city: city, times: times, now: _now),
+            data: (times) => _HomeData(
+              s: s,
+              p: p,
+              city: city,
+              times: times,
+              now: _now,
+              use12h: st.use12h,
+              methodName: methodShortName(st.methodId),
+            ),
           );
     }
 
@@ -166,12 +181,16 @@ class _HomeData extends StatelessWidget {
     required this.city,
     required this.times,
     required this.now,
+    required this.use12h,
+    required this.methodName,
   });
   final double s; // scale factor (screen width / 215)
   final Pal p;
   final String city;
   final PrayerTimes times;
   final DateTime now;
+  final bool use12h;
+  final String methodName;
 
   static String _dateText(DateTime d) {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -306,7 +325,7 @@ class _HomeData extends StatelessWidget {
                         ),
                         SizedBox(height: 4 * s),
                         Text(
-                          '${next.name}  ${times.times[next.name]}',
+                          '${next.name}  ${formatTime(times.times[next.name]!, use12h)}',
                           style: TextStyle(
                             color: cream,
                             fontSize: 16 * s,
@@ -335,9 +354,13 @@ class _HomeData extends StatelessWidget {
             ),
             SizedBox(height: 10 * s),
 
-            // Five prayer rows (real data)
+            // Five prayer rows (real data, in the chosen time format)
             for (final n in prayerNames)
-              _prayerRow(n, times.times[n]!, n == next.name),
+              _prayerRow(
+                n,
+                formatTime(times.times[n]!, use12h),
+                n == next.name,
+              ),
 
             SizedBox(height: 3 * s),
 
@@ -383,7 +406,7 @@ class _HomeData extends StatelessWidget {
                       SizedBox(width: 6 * s),
                       Expanded(
                         child: Text(
-                          'Method: Karachi (Univ. of Islamic Sciences).\nTap to change.',
+                          'Method: $methodName.\nTap to change.',
                           style: TextStyle(
                             color: p.text,
                             fontSize: 6.5 * s,

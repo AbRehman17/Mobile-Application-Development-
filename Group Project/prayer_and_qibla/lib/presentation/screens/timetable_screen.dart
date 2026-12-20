@@ -5,6 +5,8 @@ import '../../app/theme.dart';
 import '../../data/month_times.dart';
 import '../../data/prayer_provider.dart';
 import '../../data/prayer_times.dart';
+import '../../data/settings_provider.dart';
+import '../../data/time_format.dart';
 
 class TimetableScreen extends ConsumerWidget {
   const TimetableScreen({super.key});
@@ -25,36 +27,51 @@ class TimetableScreen extends ConsumerWidget {
     'December',
   ];
 
-  Widget _cell(String text, double s, Pal p, {bool bold = false}) => Center(
+  Widget _cell(
+    String text,
+    double s,
+    Pal p, {
+    bool bold = false,
+    double size = 7,
+  }) => Center(
     child: Text(
       text,
+      textAlign: TextAlign.center,
       style: TextStyle(
         color: p.text,
-        fontSize: 7 * s,
+        fontSize: size * s,
         fontWeight: bold ? FontWeight.bold : FontWeight.normal,
       ),
     ),
   );
 
-  Widget _row(DayTimes d, bool isToday, double s, Pal p) => Container(
-    height: 21 * s,
-    margin: EdgeInsets.only(bottom: 5 * s),
-    decoration: BoxDecoration(
-      color: isToday ? p.selected : p.card,
-      borderRadius: BorderRadius.circular(7 * s),
-      border: Border.all(
-        color: isToday ? gold : Colors.transparent,
-        width: 1.5 * s,
-      ),
-    ),
-    child: Row(
-      children: [
-        Expanded(child: _cell('${d.day}', s, p, bold: true)),
-        for (final n in prayerNames)
-          Expanded(child: _cell(d.times.times[n]!, s, p)),
-      ],
-    ),
-  );
+  Widget _row(DayTimes d, bool isToday, double s, Pal p, bool use12h) =>
+      Container(
+        height: 21 * s,
+        margin: EdgeInsets.only(bottom: 5 * s),
+        decoration: BoxDecoration(
+          color: isToday ? p.selected : p.card,
+          borderRadius: BorderRadius.circular(7 * s),
+          border: Border.all(
+            color: isToday ? gold : Colors.transparent,
+            width: 1.5 * s,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: _cell('${d.day}', s, p, bold: true)),
+            for (final n in prayerNames)
+              Expanded(
+                child: _cell(
+                  formatTime(d.times.times[n]!, use12h),
+                  s,
+                  p,
+                  size: use12h ? 5.6 : 7, // 12h text is longer: shrink it
+                ),
+              ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,6 +80,7 @@ class TimetableScreen extends ConsumerWidget {
     final p = Pal.of(context);
     final month = ref.watch(monthProvider);
     final async = ref.watch(monthTimesProvider);
+    final st = ref.watch(settingsProvider);
     final now = DateTime.now();
     final viewingThisMonth = month.year == now.year && month.month == now.month;
 
@@ -178,10 +196,16 @@ class TimetableScreen extends ConsumerWidget {
                     padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 12 * s),
                     children: [
                       for (final d in days)
-                        _row(d, viewingThisMonth && d.day == now.day, s, p),
+                        _row(
+                          d,
+                          viewingThisMonth && d.day == now.day,
+                          s,
+                          p,
+                          st.use12h,
+                        ),
                       SizedBox(height: 10 * s),
                       Text(
-                        'Method: Karachi  |  Source: Aladhan API',
+                        'Method: ${methodShortName(st.methodId)}  |  Source: Aladhan API',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.text, fontSize: 6.5 * s),
                       ),
