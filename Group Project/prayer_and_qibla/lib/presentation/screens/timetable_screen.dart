@@ -1,70 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
-import '../../data/sample_data.dart';
+import '../../data/month_times.dart';
+import '../../data/prayer_provider.dart';
+import '../../data/prayer_times.dart';
 
-class TimetableScreen extends StatelessWidget {
+class TimetableScreen extends ConsumerWidget {
   const TimetableScreen({super.key});
 
-  // false = pale dashes like the wireframe, true = show the fake times
-  static const bool showTimes = false;
-  static const String today = '15';
-  static const headers = ['Day', 'Fajr', 'Dhur', 'Asr', 'Magh', 'Isha'];
+  static const _headers = ['Day', 'Fajr', 'Dhur', 'Asr', 'Magh', 'Isha'];
+  static const _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
 
-  // One cell: either a little dash (wireframe) or the time text
-  Widget _cell(String text, bool isToday, double s, {bool bold = false}) {
-    if (showTimes || bold) {
-      return Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: deepGreen,
-          fontSize: 7 * s,
-          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-        ),
-      );
-    }
-    return Center(
-      child: Container(
-        width: 16 * s,
-        height: 4 * s,
-        decoration: BoxDecoration(
-          color: isToday ? gold : const Color(0xFFCBDDD2),
-          borderRadius: BorderRadius.circular(3 * s),
-        ),
+  Widget _cell(String text, double s, Pal p, {bool bold = false}) => Center(
+    child: Text(
+      text,
+      style: TextStyle(
+        color: p.text,
+        fontSize: 7 * s,
+        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
       ),
-    );
-  }
+    ),
+  );
 
-  Widget _row(List<String> r, double s) {
-    final isToday = r[0] == today;
-    return Container(
-      height: 21 * s,
-      margin: EdgeInsets.only(bottom: 5 * s),
-      decoration: BoxDecoration(
-        color: isToday ? const Color(0xFFF1E4B0) : const Color(0xFFE9E1C9),
-        borderRadius: BorderRadius.circular(7 * s),
-        border: Border.all(
-          color: isToday ? gold : Colors.transparent,
-          width: 1.5 * s,
-        ),
+  Widget _row(DayTimes d, bool isToday, double s, Pal p) => Container(
+    height: 21 * s,
+    margin: EdgeInsets.only(bottom: 5 * s),
+    decoration: BoxDecoration(
+      color: isToday ? p.selected : p.card,
+      borderRadius: BorderRadius.circular(7 * s),
+      border: Border.all(
+        color: isToday ? gold : Colors.transparent,
+        width: 1.5 * s,
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < r.length; i++)
-            Expanded(child: _cell(r[i], isToday, s, bold: i == 0)),
-        ],
-      ),
-    );
-  }
+    ),
+    child: Row(
+      children: [
+        Expanded(child: _cell('${d.day}', s, p, bold: true)),
+        for (final n in prayerNames)
+          Expanded(child: _cell(d.times.times[n]!, s, p)),
+      ],
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.of(context).size.width.clamp(0.0, 430.0);
     final s = width / 215;
+    final p = Pal.of(context);
+    final month = ref.watch(monthProvider);
+    final async = ref.watch(monthTimesProvider);
+    final now = DateTime.now();
+    final viewingThisMonth = month.year == now.year && month.month == now.month;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF9F1),
+      backgroundColor: p.bg,
       appBar: AppBar(
         toolbarHeight: 44 * s,
         titleSpacing: 15 * s,
@@ -76,40 +79,59 @@ class TimetableScreen extends StatelessWidget {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(10 * s, 12 * s, 10 * s, 12 * s),
+          child: Column(
             children: [
-              // Month row with arrows
-              Row(
-                children: [
-                  Icon(Icons.chevron_left, size: 16 * s, color: deepGreen),
-                  Expanded(
-                    child: Text(
-                      'November 2026',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: deepGreen,
-                        fontSize: 10 * s,
-                        fontWeight: FontWeight.bold,
+              // Month row with working arrows
+              Padding(
+                padding: EdgeInsets.fromLTRB(10 * s, 12 * s, 10 * s, 6 * s),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous month',
+                      icon: Icon(
+                        Icons.chevron_left,
+                        size: 16 * s,
+                        color: p.text,
+                      ),
+                      onPressed: () =>
+                          ref.read(monthProvider.notifier).shift(-1),
+                    ),
+                    Expanded(
+                      child: Text(
+                        '${_months[month.month - 1]} ${month.year}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: p.text,
+                          fontSize: 10 * s,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                  ),
-                  Icon(Icons.chevron_right, size: 16 * s, color: deepGreen),
-                ],
+                    IconButton(
+                      tooltip: 'Next month',
+                      icon: Icon(
+                        Icons.chevron_right,
+                        size: 16 * s,
+                        color: p.text,
+                      ),
+                      onPressed: () =>
+                          ref.read(monthProvider.notifier).shift(1),
+                    ),
+                  ],
+                ),
               ),
-              SizedBox(height: 10 * s),
 
               // Green header bar
               Container(
                 height: 22 * s,
-                margin: EdgeInsets.only(bottom: 6 * s),
+                margin: EdgeInsets.symmetric(horizontal: 10 * s),
                 decoration: BoxDecoration(
-                  color: deepGreen,
+                  color: p.accent,
                   borderRadius: BorderRadius.circular(7 * s),
                 ),
                 child: Row(
                   children: [
-                    for (final h in headers)
+                    for (final h in _headers)
                       Expanded(
                         child: Center(
                           child: Text(
@@ -125,15 +147,47 @@ class TimetableScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              SizedBox(height: 6 * s),
 
-              // Day rows (they share the width, so no horizontal scroll)
-              for (final r in timetable) _row(r, s),
-
-              SizedBox(height: 20 * s),
-              Text(
-                'Method: Karachi  |  Source: Aladhan API',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: deepGreen, fontSize: 6.5 * s),
+              // Loading, error or data
+              Expanded(
+                child: async.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Could not load: $e',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: p.text),
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            onPressed: () => ref.invalidate(monthTimesProvider),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  data: (days) => ListView(
+                    padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 12 * s),
+                    children: [
+                      for (final d in days)
+                        _row(d, viewingThisMonth && d.day == now.day, s, p),
+                      SizedBox(height: 10 * s),
+                      Text(
+                        'Method: Karachi  |  Source: Aladhan API',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: p.text, fontSize: 6.5 * s),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
